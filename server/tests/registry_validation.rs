@@ -62,10 +62,10 @@ fn test_registry_field_completeness() {
                 entry.id
             );
             assert!(
-                entry.nbt_data[0] >= 0x01 && entry.nbt_data[0] <= 0x0C
-                    || entry.nbt_data[0] == 0x00,
+                entry.nbt_data[0] >= 0x01 && entry.nbt_data[0] <= 0x0C || entry.nbt_data[0] == 0x00,
                 "{registry_id}/{}: first byte must be a valid NBT tag type, got 0x{:02X}",
-                entry.id, entry.nbt_data[0]
+                entry.id,
+                entry.nbt_data[0]
             );
             let last_byte = entry.nbt_data[entry.nbt_data.len() - 1];
             assert_eq!(

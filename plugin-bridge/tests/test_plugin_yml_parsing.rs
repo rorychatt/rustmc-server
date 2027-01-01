@@ -3,7 +3,10 @@ use std::io::Write;
 use plugin_bridge::java_plugin::JavaPlugin;
 
 fn get_test_dir() -> std::path::PathBuf {
-    let test_dir = std::env::current_dir().unwrap().join("target").join("test-tmp");
+    let test_dir = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join("test-tmp");
     std::fs::create_dir_all(&test_dir).unwrap();
     test_dir
 }

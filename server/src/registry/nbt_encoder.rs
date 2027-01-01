@@ -19,9 +19,7 @@ const FLOAT_FIELDS: &[(&str, &str)] = &[
     ("pitch", "max_exclusive"),
 ];
 
-const DOUBLE_FIELDS: &[(&str, &str)] = &[
-    ("", "coordinate_scale"),
-];
+const DOUBLE_FIELDS: &[(&str, &str)] = &[("", "coordinate_scale")];
 
 fn get_parent_and_grandparent(path: &str) -> (&str, &str) {
     let parts: Vec<&str> = path.split('/').collect();
@@ -108,9 +106,7 @@ fn is_float_field(parent_path: &str, name: &str) -> bool {
     }
 
     if name == "min" || name == "max" {
-        return parent == "radius"
-            || parent == "range"
-            || parent == "height";
+        return parent == "radius" || parent == "range" || parent == "height";
     }
 
     FLOAT_FIELDS.contains(&(parent, name))
@@ -127,10 +123,8 @@ fn is_double_field(parent_path: &str, name: &str) -> bool {
     if name == "coordinate_scale" || name == "direction" {
         return true;
     }
-    if name == "min" || name == "max" {
-        if parent == "fall_distance" || parent == "horizontal_speed" {
-            return true;
-        }
+    if matches!(name, "min" | "max") && matches!(parent, "fall_distance" | "horizontal_speed") {
+        return true;
     }
     DOUBLE_FIELDS.contains(&(parent, name))
 }
@@ -156,7 +150,11 @@ pub fn json_to_nbt(value: &Value) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
-fn write_compound_payload(writer: &mut Vec<u8>, parent_path: &str, value: &Value) -> io::Result<()> {
+fn write_compound_payload(
+    writer: &mut Vec<u8>,
+    parent_path: &str,
+    value: &Value,
+) -> io::Result<()> {
     if let Value::Object(map) = value {
         for (key, val) in map {
             write_named_tag(writer, parent_path, key, val)?;
@@ -294,7 +292,7 @@ fn write_tag_payload_with_type(
         0x01 => {
             // TAG_Byte
             let val = match value {
-                Value::Bool(b) => if *b { 1 } else { 0 },
+                Value::Bool(b) => i8::from(*b),
                 Value::Number(n) => n.as_i64().unwrap_or(0) as i8,
                 _ => 0,
             };
@@ -304,7 +302,7 @@ fn write_tag_payload_with_type(
             // TAG_Int
             let val = match value {
                 Value::Number(n) => n.as_i64().unwrap_or(0) as i32,
-                Value::Bool(b) => if *b { 1 } else { 0 },
+                Value::Bool(b) => i32::from(*b),
                 _ => 0,
             };
             writer.write_all(&val.to_be_bytes())?;
@@ -313,7 +311,7 @@ fn write_tag_payload_with_type(
             // TAG_Long
             let val = match value {
                 Value::Number(n) => n.as_i64().unwrap_or(0),
-                Value::Bool(b) => if *b { 1 } else { 0 },
+                Value::Bool(b) => i64::from(*b),
                 _ => 0,
             };
             writer.write_all(&val.to_be_bytes())?;
@@ -322,7 +320,7 @@ fn write_tag_payload_with_type(
             // TAG_Float
             let val = match value {
                 Value::Number(n) => n.as_f64().unwrap_or(0.0) as f32,
-                Value::Bool(b) => if *b { 1.0 } else { 0.0 },
+                Value::Bool(b) => f32::from(u8::from(*b)),
                 _ => 0.0,
             };
             writer.write_all(&val.to_be_bytes())?;
@@ -331,7 +329,7 @@ fn write_tag_payload_with_type(
             // TAG_Double
             let val = match value {
                 Value::Number(n) => n.as_f64().unwrap_or(0.0),
-                Value::Bool(b) => if *b { 1.0 } else { 0.0 },
+                Value::Bool(b) => f64::from(u8::from(*b)),
                 _ => 0.0,
             };
             writer.write_all(&val.to_be_bytes())?;
@@ -355,7 +353,13 @@ fn write_tag_payload_with_type(
                     writer.push(sub_elem_type);
                     writer.write_all(&(sub_arr.len() as i32).to_be_bytes())?;
                     for item in sub_arr {
-                        write_tag_payload_with_type(writer, parent_path, name, item, sub_elem_type)?;
+                        write_tag_payload_with_type(
+                            writer,
+                            parent_path,
+                            name,
+                            item,
+                            sub_elem_type,
+                        )?;
                     }
                 }
             } else {
@@ -627,14 +631,22 @@ mod tests {
     fn test_network_nbt_ends_with_tag_end() {
         let value = json!({"key": "value"});
         let nbt = json_to_nbt(&value).unwrap();
-        assert_eq!(*nbt.last().unwrap(), 0x00, "Network NBT must end with TAG_End");
+        assert_eq!(
+            *nbt.last().unwrap(),
+            0x00,
+            "Network NBT must end with TAG_End"
+        );
     }
 
     #[test]
     fn test_network_nbt_empty_object() {
         let value = json!({});
         let nbt = json_to_nbt(&value).unwrap();
-        assert_eq!(nbt, vec![0x0A, 0x00], "Empty compound should be root compound + TAG_End");
+        assert_eq!(
+            nbt,
+            vec![0x0A, 0x00],
+            "Empty compound should be root compound + TAG_End"
+        );
     }
 
     #[test]
@@ -655,7 +667,10 @@ mod tests {
         assert_eq!(nbt[pos - 2 - 1], 0x09); // TAG_List
         let list_payload_start = pos + name.len();
         assert_eq!(nbt[list_payload_start], 0x06); // elem_type: TAG_Double
-        assert_eq!(&nbt[list_payload_start + 1..list_payload_start + 5], &3i32.to_be_bytes());
+        assert_eq!(
+            &nbt[list_payload_start + 1..list_payload_start + 5],
+            &3i32.to_be_bytes()
+        );
         let values_start = list_payload_start + 5;
         assert_eq!(nbt.len() - 1 - values_start, 24); // 24 bytes of double payload + 1 byte TAG_End
     }
@@ -669,7 +684,10 @@ mod tests {
         assert_eq!(nbt[pos - 2 - 1], 0x09); // TAG_List
         let list_payload_start = pos + name.len();
         assert_eq!(nbt[list_payload_start], 0x05); // elem_type: TAG_Float
-        assert_eq!(&nbt[list_payload_start + 1..list_payload_start + 5], &3i32.to_be_bytes());
+        assert_eq!(
+            &nbt[list_payload_start + 1..list_payload_start + 5],
+            &3i32.to_be_bytes()
+        );
         let values_start = list_payload_start + 5;
         assert_eq!(nbt.len() - 1 - values_start, 12); // 12 bytes of float payload + 1 byte TAG_End
     }

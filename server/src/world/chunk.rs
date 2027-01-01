@@ -1,4 +1,4 @@
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
 pub const CHUNK_WIDTH: usize = 16;
 pub const CHUNK_HEIGHT: usize = 384; // -64 to 320
@@ -130,7 +130,8 @@ impl Chunk {
 
         // Simple bit mixing hash function for deterministic terrain generation
         let hash2d = |x: i32, z: i32| -> f64 {
-            let mut h = (x as u64).wrapping_mul(3432918353)
+            let mut h = (x as u64)
+                .wrapping_mul(3432918353)
                 .wrapping_add((z as u64).wrapping_mul(461845907))
                 .wrapping_add(seed);
             h ^= h >> 33;
@@ -395,10 +396,10 @@ mod tests {
     fn test_normal_chunk_generation() {
         // Test normal chunk generation creates grass/dirt/stone, respects seed, and sea level
         let chunk = Chunk::new_normal(ChunkPos::new(0, 0), 42, 63);
-        
+
         // Bedrock at absolute bottom (abs 0)
         assert_eq!(chunk.get_block(0, 0, 0), BlockState::BEDROCK);
-        
+
         // Deep underground should be stone
         assert_eq!(chunk.get_block(0, 40, 0), BlockState::STONE);
 
@@ -415,10 +416,10 @@ mod tests {
         // Surface block must be grass or sand
         let surface_block = chunk.get_block(0, surface_y, 0);
         assert!(surface_block == BlockState::GRASS_BLOCK || surface_block == BlockState::SAND);
-        
+
         // Block below surface must be dirt
         assert_eq!(chunk.get_block(0, surface_y - 1, 0), BlockState::DIRT);
-        
+
         // Blocks far below surface must be stone
         assert_eq!(chunk.get_block(0, surface_y - 10, 0), BlockState::STONE);
     }

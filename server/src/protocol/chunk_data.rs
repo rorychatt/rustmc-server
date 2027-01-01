@@ -153,7 +153,6 @@ pub fn encode_chunk_data(chunk: &Chunk) -> io::Result<Packet> {
         data.extend_from_slice(&val.to_be_bytes());
     }
 
-
     let mut chunk_section_data = Vec::new();
 
     for section_idx in 0..SECTIONS_PER_CHUNK {
@@ -258,7 +257,7 @@ mod tests {
         container.write(&mut buf).unwrap();
 
         assert_eq!(buf[0], 0); // bits_per_entry = 0
-        // Next bytes: VarInt for stone ID (1)
+                               // Next bytes: VarInt for stone ID (1)
         assert_eq!(buf.len(), 2); // 1 byte for bits_per_entry, 1 byte for VarInt(1)
         assert_eq!(buf[1], 1);
     }
@@ -305,7 +304,7 @@ mod tests {
     fn test_chunk_data_heightmaps_serialization() {
         let chunk = Chunk::new_flat(ChunkPos::new(0, 0));
         let packet = encode_chunk_data(&chunk).unwrap();
-        
+
         let mut cursor = std::io::Cursor::new(&packet.data[8..]); // skip X and Z
 
         let read_varint = |c: &mut std::io::Cursor<&[u8]>| -> i32 {
@@ -480,49 +479,17 @@ mod tests {
 
         let mut section_cursor = std::io::Cursor::new(&section_data_bytes[..]);
 
-        let read_container = |c: &mut std::io::Cursor<&[u8]>, container_name: &str, sec_idx: usize| {
-            let mut b = [0u8; 1];
-            std::io::Read::read_exact(c, &mut b).unwrap();
-            let bits_per_entry = b[0];
-            println!(
-                "Section {}, Container: {}, bits_per_entry: {}",
-                sec_idx, container_name, bits_per_entry
-            );
-
-            if bits_per_entry == 0 {
-                let mut val = 0;
-                let mut shift = 0;
-                loop {
-                    let mut b = [0u8; 1];
-                    std::io::Read::read_exact(c, &mut b).unwrap();
-                    val |= ((b[0] & 0x7F) as i32) << shift;
-                    if (b[0] & 0x80) == 0 {
-                        break;
-                    }
-                    shift += 7;
-                }
-                let single_val = val;
-                
+        let read_container =
+            |c: &mut std::io::Cursor<&[u8]>, container_name: &str, sec_idx: usize| {
+                let mut b = [0u8; 1];
+                std::io::Read::read_exact(c, &mut b).unwrap();
+                let bits_per_entry = b[0];
                 println!(
-                    "  Single-value: {}",
-                    single_val
+                    "Section {}, Container: {}, bits_per_entry: {}",
+                    sec_idx, container_name, bits_per_entry
                 );
-            } else {
-                let mut val = 0;
-                let mut shift = 0;
-                loop {
-                    let mut b = [0u8; 1];
-                    std::io::Read::read_exact(c, &mut b).unwrap();
-                    val |= ((b[0] & 0x7F) as i32) << shift;
-                    if (b[0] & 0x80) == 0 {
-                        break;
-                    }
-                    shift += 7;
-                }
-                let palette_len = val;
-                
-                println!("  Palette len: {}", palette_len);
-                for i in 0..palette_len {
+
+                if bits_per_entry == 0 {
                     let mut val = 0;
                     let mut shift = 0;
                     loop {
@@ -534,21 +501,51 @@ mod tests {
                         }
                         shift += 7;
                     }
-                    let p_val = val;
-                    println!("    Palette[{}]: {}", i, p_val);
+                    let single_val = val;
+
+                    println!("  Single-value: {}", single_val);
+                } else {
+                    let mut val = 0;
+                    let mut shift = 0;
+                    loop {
+                        let mut b = [0u8; 1];
+                        std::io::Read::read_exact(c, &mut b).unwrap();
+                        val |= ((b[0] & 0x7F) as i32) << shift;
+                        if (b[0] & 0x80) == 0 {
+                            break;
+                        }
+                        shift += 7;
+                    }
+                    let palette_len = val;
+
+                    println!("  Palette len: {}", palette_len);
+                    for i in 0..palette_len {
+                        let mut val = 0;
+                        let mut shift = 0;
+                        loop {
+                            let mut b = [0u8; 1];
+                            std::io::Read::read_exact(c, &mut b).unwrap();
+                            val |= ((b[0] & 0x7F) as i32) << shift;
+                            if (b[0] & 0x80) == 0 {
+                                break;
+                            }
+                            shift += 7;
+                        }
+                        let p_val = val;
+                        println!("    Palette[{}]: {}", i, p_val);
+                    }
+
+                    let values_per_long = 64 / bits_per_entry as usize;
+                    let entry_count: usize = if container_name == "Blocks" { 4096 } else { 64 };
+                    let num_longs = entry_count.div_ceil(values_per_long);
+
+                    println!("  Data array len: {}", num_longs);
+                    for _ in 0..num_longs {
+                        let mut long_bytes = [0u8; 8];
+                        std::io::Read::read_exact(c, &mut long_bytes).unwrap();
+                    }
                 }
-                
-                let values_per_long = 64 / bits_per_entry as usize;
-                let entry_count: usize = if container_name == "Blocks" { 4096 } else { 64 };
-                let num_longs = entry_count.div_ceil(values_per_long);
-                
-                println!("  Data array len: {}", num_longs);
-                for _ in 0..num_longs {
-                    let mut long_bytes = [0u8; 8];
-                    std::io::Read::read_exact(c, &mut long_bytes).unwrap();
-                }
-            }
-        };
+            };
 
         for sec_idx in 0..SECTIONS_PER_CHUNK {
             let mut block_count_bytes = [0u8; 2];

@@ -9,9 +9,15 @@ use super::events::EventBus;
 use super::java_plugin::JavaPlugin;
 use super::jvm::JvmManager;
 
-pub fn validate_and_sanitize_path(base_dir: &std::path::Path, path: &std::path::Path) -> Result<std::path::PathBuf> {
+pub fn validate_and_sanitize_path(
+    base_dir: &std::path::Path,
+    path: &std::path::Path,
+) -> Result<std::path::PathBuf> {
     // 1. Check for parent directory components (e.g. `..`) to prevent path traversal attempts.
-    if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
         anyhow::bail!("Path traversal attempt detected: contains parent directory components");
     }
 
@@ -47,7 +53,10 @@ pub fn validate_and_sanitize_path(base_dir: &std::path::Path, path: &std::path::
 
     // Also verify that the final path (which may not exist yet) resolves to something inside base_dir.
     if let Ok(rel) = resolved.strip_prefix(ancestor) {
-        if rel.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        if rel
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
             anyhow::bail!("Path traversal attempt detected in relative path component");
         }
         let final_path = if rel.as_os_str().is_empty() {
@@ -63,7 +72,6 @@ pub fn validate_and_sanitize_path(base_dir: &std::path::Path, path: &std::path::
         anyhow::bail!("Failed to resolve path relative to ancestor");
     }
 }
-
 
 #[derive(Debug, Clone)]
 pub struct PluginMeta {
@@ -103,20 +111,29 @@ impl PluginManager {
         Ok(jvm)
     }
     pub fn discover_and_load(&mut self, plugin_dir: &str) -> Result<usize> {
-        let current_dir = std::env::current_dir()
-            .context("Failed to get current working directory")?;
+        let current_dir =
+            std::env::current_dir().context("Failed to get current working directory")?;
         let canonical_current = std::fs::canonicalize(&current_dir)?;
-        
+
         // 1. Lexical Check
         if plugin_dir.contains("..") {
-            return Err(anyhow::anyhow!("Path traversal attempt detected in plugin directory: {}", plugin_dir));
+            return Err(anyhow::anyhow!(
+                "Path traversal attempt detected in plugin directory: {}",
+                plugin_dir
+            ));
         }
 
         let path = std::path::Path::new(plugin_dir);
 
         // 2. Component Validation
-        if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-            return Err(anyhow::anyhow!("Path traversal attempt detected in plugin directory: {}", plugin_dir));
+        if path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err(anyhow::anyhow!(
+                "Path traversal attempt detected in plugin directory: {}",
+                plugin_dir
+            ));
         }
 
         // 3. Resolve Path
@@ -128,26 +145,41 @@ impl PluginManager {
 
         // 4. Prefix and Strip-Prefix check on resolved path
         if !resolved.starts_with(&canonical_current) {
-            return Err(anyhow::anyhow!("Path traversal detected: resolved path escapes base directory"));
+            return Err(anyhow::anyhow!(
+                "Path traversal detected: resolved path escapes base directory"
+            ));
         }
-        let rel_resolved = resolved.strip_prefix(&canonical_current)
-            .map_err(|_| anyhow::anyhow!("Path traversal detected: resolved path escapes base directory"))?;
+        let rel_resolved = resolved.strip_prefix(&canonical_current).map_err(|_| {
+            anyhow::anyhow!("Path traversal detected: resolved path escapes base directory")
+        })?;
         let safe_resolved = canonical_current.join(rel_resolved);
 
         if std::fs::metadata(&safe_resolved).is_err() {
-            info!("Plugin directory does not exist: {}, creating it", safe_resolved.display());
+            info!(
+                "Plugin directory does not exist: {}, creating it",
+                safe_resolved.display()
+            );
             std::fs::create_dir_all(&safe_resolved)?;
         }
 
-        let canonical_dir = std::fs::canonicalize(&safe_resolved)
-            .with_context(|| format!("Failed to canonicalize plugin directory: {}", safe_resolved.display()))?;
+        let canonical_dir = std::fs::canonicalize(&safe_resolved).with_context(|| {
+            format!(
+                "Failed to canonicalize plugin directory: {}",
+                safe_resolved.display()
+            )
+        })?;
 
         // 5. Prefix and Strip-Prefix check on canonicalized path
         if !canonical_dir.starts_with(&canonical_current) {
-            return Err(anyhow::anyhow!("Path traversal detected: canonical path escapes base directory"));
+            return Err(anyhow::anyhow!(
+                "Path traversal detected: canonical path escapes base directory"
+            ));
         }
-        let rel_canonical = canonical_dir.strip_prefix(&canonical_current)
-            .map_err(|_| anyhow::anyhow!("Path traversal detected: canonical path escapes base directory"))?;
+        let rel_canonical = canonical_dir
+            .strip_prefix(&canonical_current)
+            .map_err(|_| {
+                anyhow::anyhow!("Path traversal detected: canonical path escapes base directory")
+            })?;
         let safe_canonical_dir = canonical_current.join(rel_canonical);
 
         let mut jar_paths = Vec::new();
@@ -156,12 +188,18 @@ impl PluginManager {
             let file_path = entry.path();
             if file_path.extension().and_then(|e| e.to_str()) == Some("jar") {
                 if file_path.to_string_lossy().contains("..") {
-                    return Err(anyhow::anyhow!("Path traversal attempt detected in plugin file name"));
+                    return Err(anyhow::anyhow!(
+                        "Path traversal attempt detected in plugin file name"
+                    ));
                 }
-                
-                let canonical_file = std::fs::canonicalize(&file_path)
-                    .with_context(|| format!("Failed to canonicalize plugin file: {}", file_path.display()))?;
-                
+
+                let canonical_file = std::fs::canonicalize(&file_path).with_context(|| {
+                    format!(
+                        "Failed to canonicalize plugin file: {}",
+                        file_path.display()
+                    )
+                })?;
+
                 if !canonical_file.starts_with(&safe_canonical_dir) {
                     return Err(anyhow::anyhow!(
                         "Path traversal detected! Plugin file {} is outside plugin directory {}",
@@ -169,8 +207,13 @@ impl PluginManager {
                         safe_canonical_dir.display()
                     ));
                 }
-                let rel_file = canonical_file.strip_prefix(&safe_canonical_dir)
-                    .map_err(|_| anyhow::anyhow!("Path traversal detected: plugin file is outside plugin directory"))?;
+                let rel_file = canonical_file
+                    .strip_prefix(&safe_canonical_dir)
+                    .map_err(|_| {
+                        anyhow::anyhow!(
+                            "Path traversal detected: plugin file is outside plugin directory"
+                        )
+                    })?;
                 let safe_file = safe_canonical_dir.join(rel_file);
 
                 info!("Found plugin JAR: {}", safe_file.display());

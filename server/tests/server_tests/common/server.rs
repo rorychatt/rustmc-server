@@ -112,7 +112,10 @@ impl TestServer {
         cmd.env("RUSTMC_BIND", "127.0.0.1:0")
             .env("RUSTMC_PORT_FILE", &port_file)
             .env("RUSTMC_PLUGINS", "")
-            .env("RUSTMC_WORLD_DIR", temp_world.path().to_string_lossy().into_owned())
+            .env(
+                "RUSTMC_WORLD_DIR",
+                temp_world.path().to_string_lossy().into_owned(),
+            )
             .env("RUST_LOG", "rustmc_server=warn")
             .env("RUSTMC_NON_PLAY_TIMEOUT", "300")
             .stdout(std::process::Stdio::null())

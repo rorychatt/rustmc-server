@@ -19,18 +19,27 @@ pub struct JavaPlugin {
 
 impl JavaPlugin {
     fn sanitize_jar_path(jar_path: &Path) -> Result<PathBuf> {
-        let current_dir = std::env::current_dir()
-            .context("Failed to get current working directory")?;
+        let current_dir =
+            std::env::current_dir().context("Failed to get current working directory")?;
         let canonical_current = std::fs::canonicalize(&current_dir)?;
 
         // 1. Lexical Check
         if jar_path.to_string_lossy().contains("..") {
-            return Err(anyhow::anyhow!("Path traversal attempt detected in JAR path: {}", jar_path.display()));
+            return Err(anyhow::anyhow!(
+                "Path traversal attempt detected in JAR path: {}",
+                jar_path.display()
+            ));
         }
 
         // 2. Component Validation
-        if jar_path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-            return Err(anyhow::anyhow!("Path traversal attempt detected in JAR path: {}", jar_path.display()));
+        if jar_path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err(anyhow::anyhow!(
+                "Path traversal attempt detected in JAR path: {}",
+                jar_path.display()
+            ));
         }
 
         // 3. Resolve Path
@@ -42,21 +51,33 @@ impl JavaPlugin {
 
         // 4. Prefix and Strip-Prefix check on resolved path
         if !resolved.starts_with(&canonical_current) {
-            return Err(anyhow::anyhow!("Path traversal detected: resolved path escapes base directory"));
+            return Err(anyhow::anyhow!(
+                "Path traversal detected: resolved path escapes base directory"
+            ));
         }
-        let rel_resolved = resolved.strip_prefix(&canonical_current)
-            .map_err(|_| anyhow::anyhow!("Path traversal detected: resolved path escapes base directory"))?;
+        let rel_resolved = resolved.strip_prefix(&canonical_current).map_err(|_| {
+            anyhow::anyhow!("Path traversal detected: resolved path escapes base directory")
+        })?;
         let safe_resolved = canonical_current.join(rel_resolved);
 
-        let canonical_path = std::fs::canonicalize(&safe_resolved)
-            .with_context(|| format!("Failed to canonicalize JAR path: {}", safe_resolved.display()))?;
+        let canonical_path = std::fs::canonicalize(&safe_resolved).with_context(|| {
+            format!(
+                "Failed to canonicalize JAR path: {}",
+                safe_resolved.display()
+            )
+        })?;
 
         // 5. Prefix and Strip-Prefix check on canonical path
         if !canonical_path.starts_with(&canonical_current) {
-            return Err(anyhow::anyhow!("Path traversal detected: canonical path escapes base directory"));
+            return Err(anyhow::anyhow!(
+                "Path traversal detected: canonical path escapes base directory"
+            ));
         }
-        let rel_canonical = canonical_path.strip_prefix(&canonical_current)
-            .map_err(|_| anyhow::anyhow!("Path traversal detected: canonical path escapes base directory"))?;
+        let rel_canonical = canonical_path
+            .strip_prefix(&canonical_current)
+            .map_err(|_| {
+                anyhow::anyhow!("Path traversal detected: canonical path escapes base directory")
+            })?;
         let safe_canonical = canonical_current.join(rel_canonical);
 
         Ok(safe_canonical)
@@ -65,8 +86,12 @@ impl JavaPlugin {
     pub fn new(jvm: &'static JavaVM, jar_path: &Path) -> Result<Self> {
         let canonical_path = Self::sanitize_jar_path(jar_path)?;
 
-        let meta = Self::parse_plugin_yml(&canonical_path)
-            .with_context(|| format!("Failed to parse plugin.yml from {}", canonical_path.display()))?;
+        let meta = Self::parse_plugin_yml(&canonical_path).with_context(|| {
+            format!(
+                "Failed to parse plugin.yml from {}",
+                canonical_path.display()
+            )
+        })?;
 
         info!(
             "Loading Java plugin: {} v{} ({})",
