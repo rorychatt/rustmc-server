@@ -70,7 +70,7 @@ pub fn encode_registry_data(registry_id: &str, entries: &[RegistryEntry]) -> io:
 
 pub fn encode_update_tags() -> io::Result<Packet> {
     let mut data = Vec::new();
-    
+
     static TAGS_MAP: std::sync::LazyLock<
         std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<i32>>>,
     > = std::sync::LazyLock::new(|| {
@@ -94,7 +94,6 @@ pub fn encode_update_tags() -> io::Result<Packet> {
 
     Ok(Packet::new(ids::UPDATE_TAGS, data))
 }
-
 
 pub fn encode_finish_configuration() -> Packet {
     Packet::new(ids::FINISH_CONFIGURATION, Vec::new())

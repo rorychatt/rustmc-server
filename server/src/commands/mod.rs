@@ -1,8 +1,8 @@
+use crate::network::broadcast::BroadcastEvent;
+use crate::world::World;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
-use crate::world::World;
-use crate::network::broadcast::BroadcastEvent;
 
 pub struct CommandContext {
     pub uuid: Option<Uuid>, // None if executed from console
@@ -55,7 +55,10 @@ pub async fn handle_command(ctx: &CommandContext, command_str: &str) {
         "save-all" => handle_save_all(ctx, args).await,
         "stop" => handle_stop(ctx, args).await,
         "worldborder" => handle_worldborder(ctx, args).await,
-        _ => ctx.send_message(&format!("Unknown command: /{}. Type /help for help.", cmd_name)),
+        _ => ctx.send_message(&format!(
+            "Unknown command: /{}. Type /help for help.",
+            cmd_name
+        )),
     }
 }
 
@@ -235,7 +238,11 @@ async fn handle_gamemode(ctx: &CommandContext, args: &[&str]) {
     let mut world = ctx.world.write().await;
     let target_uuid = if args.len() >= 2 {
         let target_name = args[1];
-        match world.players.iter().find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase()) {
+        match world
+            .players
+            .iter()
+            .find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase())
+        {
             Some((&uuid, _)) => Some(uuid),
             None => {
                 ctx.send_message(&format!("Player '{}' not found", target_name));
@@ -268,7 +275,11 @@ async fn handle_kill(ctx: &CommandContext, args: &[&str]) {
         ctx.uuid
     } else {
         let target_name = args[0];
-        match world.players.iter().find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase()) {
+        match world
+            .players
+            .iter()
+            .find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase())
+        {
             Some((&uuid, _)) => Some(uuid),
             None => {
                 ctx.send_message(&format!("Player '{}' not found", target_name));
@@ -302,10 +313,16 @@ async fn handle_kick(ctx: &CommandContext, args: &[&str]) {
     }
 
     let target_name = args[0];
-    let reason = if args.len() >= 2 { args[1..].join(" ") } else { "Kicked by an operator.".to_string() };
+    let reason = if args.len() >= 2 {
+        args[1..].join(" ")
+    } else {
+        "Kicked by an operator.".to_string()
+    };
 
     let world = ctx.world.read().await;
-    let target_uuid = world.players.iter()
+    let target_uuid = world
+        .players
+        .iter()
         .find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase())
         .map(|(&uuid, _)| uuid);
 
@@ -336,7 +353,9 @@ async fn handle_op(ctx: &CommandContext, args: &[&str]) {
     let target_name = args[0];
     // Find player uuid
     let mut world = ctx.world.write().await;
-    let target_uuid = world.players.iter()
+    let target_uuid = world
+        .players
+        .iter()
         .find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase())
         .map(|(&uuid, _)| uuid);
 
@@ -363,7 +382,9 @@ async fn handle_deop(ctx: &CommandContext, args: &[&str]) {
 
     let target_name = args[0];
     let mut world = ctx.world.write().await;
-    let target_uuid = world.players.iter()
+    let target_uuid = world
+        .players
+        .iter()
         .find(|(_, p)| p.name.to_lowercase() == target_name.to_lowercase())
         .map(|(&uuid, _)| uuid);
 
@@ -467,7 +488,9 @@ async fn handle_worldborder(ctx: &CommandContext, args: &[&str]) {
                 let mut world = ctx.world.write().await;
                 world.border_x = x;
                 world.border_z = z;
-                let _ = ctx.broadcast_tx.send(BroadcastEvent::WorldBorderCenter { x, z });
+                let _ = ctx
+                    .broadcast_tx
+                    .send(BroadcastEvent::WorldBorderCenter { x, z });
                 ctx.send_message(&format!("Set world border center to {}, {}", x, z));
             } else {
                 ctx.send_message("Invalid center coordinates.");
@@ -483,10 +506,13 @@ async fn handle_worldborder(ctx: &CommandContext, args: &[&str]) {
                 if let Ok(time) = args[2].parse::<i32>() {
                     let mut world = ctx.world.write().await;
                     world.border_warning_time = time;
-                    let _ = ctx.broadcast_tx.send(BroadcastEvent::WorldBorderWarningTime {
-                        warning_time: time,
-                    });
-                    ctx.send_message(&format!("Set world border warning time to {} seconds", time));
+                    let _ = ctx
+                        .broadcast_tx
+                        .send(BroadcastEvent::WorldBorderWarningTime { warning_time: time });
+                    ctx.send_message(&format!(
+                        "Set world border warning time to {} seconds",
+                        time
+                    ));
                 } else {
                     ctx.send_message("Invalid warning time.");
                 }
@@ -494,9 +520,11 @@ async fn handle_worldborder(ctx: &CommandContext, args: &[&str]) {
                 if let Ok(dist) = args[2].parse::<i32>() {
                     let mut world = ctx.world.write().await;
                     world.border_warning_blocks = dist;
-                    let _ = ctx.broadcast_tx.send(BroadcastEvent::WorldBorderWarningBlocks {
-                        warning_blocks: dist,
-                    });
+                    let _ = ctx
+                        .broadcast_tx
+                        .send(BroadcastEvent::WorldBorderWarningBlocks {
+                            warning_blocks: dist,
+                        });
                     ctx.send_message(&format!(
                         "Set world border warning distance to {} blocks",
                         dist
@@ -536,7 +564,11 @@ mod tests {
         handle_command(&ctx, "/help").await;
 
         let event = broadcast_rx.recv().await.unwrap();
-        if let BroadcastEvent::SystemMessage { target_uuid, message } = event {
+        if let BroadcastEvent::SystemMessage {
+            target_uuid,
+            message,
+        } = event
+        {
             assert_eq!(target_uuid, ctx.uuid);
             assert!(message.contains("Available Commands"));
         } else {
@@ -560,7 +592,11 @@ mod tests {
         handle_command(&ctx, "/tp TestPlayer 10 20 30").await;
 
         let event = broadcast_rx.recv().await.unwrap();
-        if let BroadcastEvent::SystemMessage { target_uuid, message } = event {
+        if let BroadcastEvent::SystemMessage {
+            target_uuid,
+            message,
+        } = event
+        {
             assert_eq!(target_uuid, ctx.uuid);
             assert!(message.contains("You do not have permission"));
         } else {
@@ -594,7 +630,11 @@ mod tests {
         assert_eq!(player.op_level, 3);
 
         let event = broadcast_rx.recv().await.unwrap();
-        if let BroadcastEvent::SystemMessage { target_uuid, message } = event {
+        if let BroadcastEvent::SystemMessage {
+            target_uuid,
+            message,
+        } = event
+        {
             assert!(message.contains("Made OtherPlayer a server operator"));
         } else {
             panic!("Expected SystemMessage");

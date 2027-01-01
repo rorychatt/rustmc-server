@@ -1,13 +1,13 @@
 pub mod block_registry;
-pub mod item_registry;
 pub mod chunk;
+pub mod item_registry;
 pub mod persistence;
 
-use chunk::{Chunk, ChunkPos, BlockState};
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
-use std::num::NonZeroUsize;
+use chunk::{BlockState, Chunk, ChunkPos};
 use lru::LruCache;
+use std::collections::{HashMap, HashSet};
+use std::num::NonZeroUsize;
+use std::sync::{Arc, Mutex};
 use tokio::sync::RwLock;
 use tracing::debug;
 use uuid::Uuid;
@@ -325,9 +325,14 @@ impl World {
                         tokio::spawn(async move {
                             let _ = tokio::task::spawn_blocking(move || {
                                 if let Err(e) = persistence::save_chunk(&db, &evicted_chunk) {
-                                    tracing::error!("Failed to save evicted chunk at {:?}: {:?}", evicted_pos, e);
+                                    tracing::error!(
+                                        "Failed to save evicted chunk at {:?}: {:?}",
+                                        evicted_pos,
+                                        e
+                                    );
                                 }
-                            }).await;
+                            })
+                            .await;
                         });
                     }
                 }
@@ -491,7 +496,9 @@ impl World {
                 }
             }
             Ok::<(), anyhow::Error>(())
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 }
 
@@ -855,4 +862,3 @@ mod tests {
         assert_eq!(player.inventory[0].item_id, "minecraft:diamond_sword");
     }
 }
-

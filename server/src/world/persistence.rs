@@ -1,8 +1,8 @@
-use std::fs;
-use std::path::Path;
-use serde::{Serialize, Deserialize};
 use crate::world::chunk::{Chunk, ChunkPos};
 use redb::TableDefinition;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
 
 pub const CHUNKS_TABLE: TableDefinition<[u8; 8], &[u8]> = TableDefinition::new("chunks");
 
@@ -24,28 +24,28 @@ pub fn open_database(world_dir: &Path) -> anyhow::Result<redb::Database> {
     fs::create_dir_all(world_dir)?;
     let db_path = world_dir.join("chunks.redb");
     let db = redb::Database::create(&db_path)?;
-    
+
     // Ensure chunks table is created
     let write_txn = db.begin_write()?;
     {
         let _ = write_txn.open_table(CHUNKS_TABLE)?;
     }
     write_txn.commit()?;
-    
+
     Ok(db)
 }
 
 pub fn save_chunk(db: &redb::Database, chunk: &Chunk) -> anyhow::Result<()> {
     let key = chunk_key(chunk.pos);
     let serialized = bincode::serialize(chunk)?;
-    
+
     let write_txn = db.begin_write()?;
     {
         let mut table = write_txn.open_table(CHUNKS_TABLE)?;
         table.insert(&key, serialized.as_slice())?;
     }
     write_txn.commit()?;
-    
+
     Ok(())
 }
 
@@ -54,7 +54,7 @@ pub fn load_chunk(db: &redb::Database, pos: ChunkPos) -> anyhow::Result<Option<C
     let read_txn = db.begin_read()?;
     let table = read_txn.open_table(CHUNKS_TABLE)?;
     let value = table.get(&key)?;
-    
+
     match value {
         Some(guard) => {
             let chunk: Chunk = bincode::deserialize(guard.value())?;
@@ -82,21 +82,27 @@ pub fn load_level_info(world_dir: &Path) -> anyhow::Result<Option<LevelInfo>> {
     Ok(Some(level_info))
 }
 
-pub fn create_backup(world_dir: &Path, backups_parent: &Path, max_backups: usize) -> anyhow::Result<()> {
+pub fn create_backup(
+    world_dir: &Path,
+    backups_parent: &Path,
+    max_backups: usize,
+) -> anyhow::Result<()> {
     if !world_dir.exists() {
         return Ok(());
     }
-    
+
     let backups_dir = backups_parent.join("backups");
     fs::create_dir_all(&backups_dir)?;
-    
+
     let now = std::time::SystemTime::now();
-    let duration = now.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let duration = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let backup_path = backups_dir.join(format!("backup_{}", duration.as_millis()));
-    
+
     copy_dir_all(world_dir, &backup_path)?;
     prune_old_backups(&backups_dir, max_backups)?;
-    
+
     Ok(())
 }
 
@@ -127,9 +133,9 @@ fn prune_old_backups(backups_dir: &Path, max_backups: usize) -> std::io::Result<
             }
         }
     }
-    
+
     entries.sort_by_key(|&(_, time)| time);
-    
+
     if entries.len() > max_backups {
         let to_remove = entries.len() - max_backups;
         for (path, _) in &entries[..to_remove] {
@@ -140,7 +146,7 @@ fn prune_old_backups(backups_dir: &Path, max_backups: usize) -> std::io::Result<
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -171,7 +177,11 @@ pub struct PlayerData {
     pub inventory: Vec<InventorySlot>,
 }
 
-pub fn save_player_data(world_dir: &Path, uuid: Uuid, player_data: &PlayerData) -> anyhow::Result<()> {
+pub fn save_player_data(
+    world_dir: &Path,
+    uuid: Uuid,
+    player_data: &PlayerData,
+) -> anyhow::Result<()> {
     let player_dir = world_dir.join("playerdata");
     fs::create_dir_all(&player_dir)?;
     let file_path = player_dir.join(format!("{}.json", uuid));
@@ -199,15 +209,15 @@ mod tests {
     fn test_level_info_roundtrip() {
         let dir = tempdir().unwrap();
         let path = dir.path();
-        
+
         let level_info = LevelInfo {
             seed: 123456789,
             world_type: "flat".to_string(),
             sea_level: 63,
         };
-        
+
         save_level_info(path, &level_info).unwrap();
-        
+
         let loaded = load_level_info(path).unwrap().unwrap();
         assert_eq!(loaded, level_info);
     }
@@ -224,21 +234,30 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path();
         let db = open_database(path).unwrap();
-        
+
         let pos = ChunkPos::new(3, -2);
         let mut chunk = Chunk::new(pos);
-        
+
         // Put some custom blocks
         chunk.set_block(2, 4, 5, crate::world::chunk::BlockState::STONE);
         chunk.set_block(7, 12, 11, crate::world::chunk::BlockState::GRASS_BLOCK);
-        
+
         save_chunk(&db, &chunk).unwrap();
-        
+
         let loaded_chunk = load_chunk(&db, pos).unwrap().unwrap();
         assert_eq!(loaded_chunk.pos, pos);
-        assert_eq!(loaded_chunk.get_block(2, 4, 5), crate::world::chunk::BlockState::STONE);
-        assert_eq!(loaded_chunk.get_block(7, 12, 11), crate::world::chunk::BlockState::GRASS_BLOCK);
-        assert_eq!(loaded_chunk.get_block(0, 0, 0), crate::world::chunk::BlockState::AIR);
+        assert_eq!(
+            loaded_chunk.get_block(2, 4, 5),
+            crate::world::chunk::BlockState::STONE
+        );
+        assert_eq!(
+            loaded_chunk.get_block(7, 12, 11),
+            crate::world::chunk::BlockState::GRASS_BLOCK
+        );
+        assert_eq!(
+            loaded_chunk.get_block(0, 0, 0),
+            crate::world::chunk::BlockState::AIR
+        );
     }
 
     #[test]
@@ -254,21 +273,21 @@ mod tests {
     fn test_backup_and_prune() {
         let temp = tempdir().unwrap();
         let path = temp.path();
-        
+
         let world_dir = path.join("world");
         fs::create_dir_all(&world_dir).unwrap();
         fs::write(world_dir.join("level.json"), "{}").unwrap();
-        
+
         // Create 3 backups (with max_backups = 2)
         // Sleep slightly to guarantee distinct modification timestamps
         create_backup(&world_dir, path, 2).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(100));
-        
+
         create_backup(&world_dir, path, 2).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(100));
-        
+
         create_backup(&world_dir, path, 2).unwrap();
-        
+
         // Verify only 2 backups remain under path/backups/
         let backups_dir = path.join("backups");
         let count = fs::read_dir(backups_dir).unwrap().count();

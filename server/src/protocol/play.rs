@@ -167,9 +167,7 @@ pub struct LoginPlayParams {
     pub is_flat: bool,
 }
 
-pub fn encode_login_play(
-    params: LoginPlayParams,
-) -> io::Result<Packet> {
+pub fn encode_login_play(params: LoginPlayParams) -> io::Result<Packet> {
     let mut data = Vec::new();
     data.extend_from_slice(&params.entity_id.to_be_bytes()); // Entity ID
     data.push(if params.hardcore { 1 } else { 0 }); // Is hardcore
@@ -465,8 +463,7 @@ pub fn encode_player_info_remove(uuids: &[uuid::Uuid]) -> Packet {
 }
 
 pub fn encode_initialize_world_border(
-    x: f64,
-    z: f64,
+    (x, z): (f64, f64),
     old_size: f64,
     new_size: f64,
     lerp_time: i64,
@@ -509,7 +506,8 @@ pub fn encode_item_stack(
         }
         Some(slot) => {
             writer.write_all(&[1])?; // present = true
-            let numeric_id = crate::world::item_registry::ItemRegistry::get_id(&slot.item_id).unwrap_or(1);
+            let numeric_id =
+                crate::world::item_registry::ItemRegistry::get_id(&slot.item_id).unwrap_or(1);
             VarInt(numeric_id).write(writer)?;
             writer.write_all(&[slot.count])?;
             VarInt(0).write(writer)?; // added components count
@@ -595,7 +593,8 @@ mod tests {
             game_mode: 1,
             sea_level: 63,
             is_flat: true,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(packet.id, ids::LOGIN_PLAY);
         assert!(!packet.data.is_empty());
     }

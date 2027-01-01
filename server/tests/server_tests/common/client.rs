@@ -95,7 +95,6 @@ impl TestClient {
         self.send_packet(play_sb::CHAT_COMMAND, &data).await
     }
 
-
     #[allow(dead_code)]
     pub async fn send_confirm_teleportation(&mut self, teleport_id: i32) -> anyhow::Result<()> {
         let mut data = Vec::new();

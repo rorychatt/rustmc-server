@@ -419,12 +419,14 @@ mod tests {
         let entries = load_registry("minecraft:dimension_type", 775).unwrap();
         for entry in &entries {
             assert!(
-                entry.nbt_data[0] >= 0x01 && entry.nbt_data[0] <= 0x0C
-                    || entry.nbt_data[0] == 0x00,
+                entry.nbt_data[0] >= 0x01 && entry.nbt_data[0] <= 0x0C || entry.nbt_data[0] == 0x00,
                 "NBT first byte must be a valid tag type, got 0x{:02X}",
                 entry.nbt_data[0]
             );
-            assert!(*entry.nbt_data.last().unwrap() == 0x00, "NBT must end with TAG_End");
+            assert!(
+                *entry.nbt_data.last().unwrap() == 0x00,
+                "NBT must end with TAG_End"
+            );
         }
     }
 

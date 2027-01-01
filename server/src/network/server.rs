@@ -21,7 +21,7 @@ pub struct Server {
 impl Server {
     pub fn new(addr: String, config: ServerConfig) -> Self {
         let (broadcast_tx, _) = broadcast::channel(256);
-        
+
         let world_dir = if let Ok(env_dir) = std::env::var("RUSTMC_WORLD_DIR") {
             if env_dir == "memory" {
                 None
@@ -177,7 +177,8 @@ impl Server {
         if save_interval_secs == 0 {
             return;
         }
-        let mut interval = tokio::time::interval(std::time::Duration::from_secs(save_interval_secs));
+        let mut interval =
+            tokio::time::interval(std::time::Duration::from_secs(save_interval_secs));
         interval.tick().await; // Initial tick completes immediately
         loop {
             interval.tick().await;
@@ -193,27 +194,33 @@ impl Server {
         if backup_interval_secs == 0 || max_backups == 0 {
             return;
         }
-        let mut interval = tokio::time::interval(std::time::Duration::from_secs(backup_interval_secs));
+        let mut interval =
+            tokio::time::interval(std::time::Duration::from_secs(backup_interval_secs));
         interval.tick().await; // Initial tick completes immediately
         loop {
             interval.tick().await;
-            
+
             let world_dir = {
                 let world = world.read().await;
                 world.world_dir.clone()
             };
-            
+
             if let Some(dir) = world_dir {
                 info!("Creating automated backup of world directory...");
                 if let Err(e) = World::save_all_async(world.clone()).await {
                     error!("Failed to save world before backup: {}", e);
                 }
-                
+
                 let dir_clone = dir.clone();
                 let result = tokio::task::spawn_blocking(move || {
-                    crate::world::persistence::create_backup(&dir_clone, std::path::Path::new("."), max_backups)
-                }).await;
-                
+                    crate::world::persistence::create_backup(
+                        &dir_clone,
+                        std::path::Path::new("."),
+                        max_backups,
+                    )
+                })
+                .await;
+
                 match result {
                     Ok(Ok(_)) => info!("Automated backup complete and pruned."),
                     Ok(Err(e)) => error!("Automated backup failed: {}", e),

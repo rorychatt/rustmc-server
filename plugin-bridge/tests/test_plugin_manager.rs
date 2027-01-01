@@ -3,7 +3,10 @@ use std::sync::Arc;
 use plugin_bridge::{EventBus, Plugin, PluginManager, PluginMeta};
 
 fn get_test_dir() -> std::path::PathBuf {
-    let test_dir = std::env::current_dir().unwrap().join("target").join("test-tmp");
+    let test_dir = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join("test-tmp");
     std::fs::create_dir_all(&test_dir).unwrap();
     test_dir
 }

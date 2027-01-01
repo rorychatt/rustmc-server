@@ -14,7 +14,7 @@ TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
 echo "Running server data generator..."
-java -DbundlerMainClass=net.minecraft.data.Main -jar "$JAR_PATH" --reports --output "$TEMP_DIR" 2>/dev/null
+java -DbundlerMainClass=net.minecraft.data.Main -jar "$JAR_PATH" --reports --output "$TEMP_DIR"
 
 BLOCKS_JSON="$TEMP_DIR/reports/blocks.json"
 if [[ ! -f "$BLOCKS_JSON" ]]; then

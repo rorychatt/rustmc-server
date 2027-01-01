@@ -170,7 +170,8 @@ fn main() {
 
     let items_path = Path::new("data/items.json");
     let items_str = fs::read_to_string(items_path).expect("Failed to read data/items.json");
-    let raw_items: Vec<RawItem> = serde_json::from_str(&items_str).expect("Failed to parse items.json");
+    let raw_items: Vec<RawItem> =
+        serde_json::from_str(&items_str).expect("Failed to parse items.json");
 
     let items_dest_path = Path::new(&out_dir).join("item_registry_generated.rs");
     let items_file = fs::File::create(&items_dest_path).unwrap();

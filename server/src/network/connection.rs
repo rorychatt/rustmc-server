@@ -276,8 +276,7 @@ impl Connection {
                                         )
                                     };
                                     let packet = play::encode_initialize_world_border(
-                                        border_info.0,
-                                        border_info.1,
+                                        (border_info.0, border_info.1),
                                         old_size,
                                         new_size,
                                         lerp_time,
@@ -305,8 +304,7 @@ impl Connection {
                                     )
                                 };
                                 let packet = play::encode_initialize_world_border(
-                                    border_info.0,
-                                    border_info.1,
+                                    (border_info.0, border_info.1),
                                     border_info.2,
                                     border_info.3,
                                     border_info.4,
@@ -333,8 +331,7 @@ impl Connection {
                                     )
                                 };
                                 let packet = play::encode_initialize_world_border(
-                                    border_info.0,
-                                    border_info.1,
+                                    (border_info.0, border_info.1),
                                     border_info.2,
                                     border_info.3,
                                     border_info.4,
@@ -804,9 +801,19 @@ impl Connection {
             ops.get_op_level(&uuid)
         };
 
-        let (entity_id, spawn_x, spawn_y, spawn_z, spawn_yaw, spawn_pitch, loaded_gamemode, player_inventory) = {
+        let (
+            entity_id,
+            spawn_x,
+            spawn_y,
+            spawn_z,
+            spawn_yaw,
+            spawn_pitch,
+            loaded_gamemode,
+            player_inventory,
+        ) = {
             let mut world = self.world.write().await;
-            let eid = world.add_player_with_op_level(uuid, name.clone(), op_level, self.view_distance);
+            let eid =
+                world.add_player_with_op_level(uuid, name.clone(), op_level, self.view_distance);
             let player = world.players.get(&uuid).unwrap();
             (
                 eid,
@@ -844,7 +851,11 @@ impl Connection {
         // 2. Sync Player Info (Tab-List)
         let players_to_sync = {
             let world = self.world.read().await;
-            world.players.iter().map(|(u, p)| (*u, p.name.clone(), p.gamemode.unwrap_or(game_mode))).collect::<Vec<_>>()
+            world
+                .players
+                .iter()
+                .map(|(u, p)| (*u, p.name.clone(), p.gamemode.unwrap_or(game_mode)))
+                .collect::<Vec<_>>()
         };
         if !players_to_sync.is_empty() {
             let player_info = play::encode_players_info_update(&players_to_sync);
@@ -873,8 +884,7 @@ impl Connection {
             )
         };
         let border_init = play::encode_initialize_world_border(
-            border_info.0,
-            border_info.1,
+            (border_info.0, border_info.1),
             border_info.2,
             border_info.3,
             border_info.4,
@@ -885,7 +895,15 @@ impl Connection {
         self.write_packet(writer, &border_init).await?;
 
         // 3. Synchronize Player Position
-        let pos = play::encode_player_position_and_look(spawn_x, spawn_y, spawn_z, spawn_yaw, spawn_pitch, 0, 0);
+        let pos = play::encode_player_position_and_look(
+            spawn_x,
+            spawn_y,
+            spawn_z,
+            spawn_yaw,
+            spawn_pitch,
+            0,
+            0,
+        );
         self.write_packet(writer, &pos).await?;
 
         // 4. Sync Player Inventory
@@ -960,7 +978,12 @@ impl Connection {
                 let chunk = {
                     let (db, world_type, seed, sea_level) = {
                         let world = self.world.read().await;
-                        (world.db.clone(), world.world_type.clone(), world.seed, world.sea_level)
+                        (
+                            world.db.clone(),
+                            world.world_type.clone(),
+                            world.seed,
+                            world.sea_level,
+                        )
                     };
 
                     tokio::task::spawn_blocking(move || {
@@ -983,7 +1006,9 @@ impl Connection {
                             }
                             Arc::new(new_chunk)
                         }
-                    }).await.unwrap()
+                    })
+                    .await
+                    .unwrap()
                 };
 
                 {
@@ -1052,7 +1077,12 @@ impl Connection {
                 let chunk = {
                     let (db, world_type, seed, sea_level) = {
                         let world = self.world.read().await;
-                        (world.db.clone(), world.world_type.clone(), world.seed, world.sea_level)
+                        (
+                            world.db.clone(),
+                            world.world_type.clone(),
+                            world.seed,
+                            world.sea_level,
+                        )
                     };
 
                     tokio::task::spawn_blocking(move || {
@@ -1075,7 +1105,9 @@ impl Connection {
                             }
                             Arc::new(new_chunk)
                         }
-                    }).await.unwrap()
+                    })
+                    .await
+                    .unwrap()
                 };
 
                 {
@@ -1213,7 +1245,10 @@ impl Connection {
 
                     let ctx = crate::commands::CommandContext {
                         uuid: self.player_uuid,
-                        name: self.player_name.clone().unwrap_or_else(|| "Console".to_string()),
+                        name: self
+                            .player_name
+                            .clone()
+                            .unwrap_or_else(|| "Console".to_string()),
                         op_level,
                         world: self.world.clone(),
                         broadcast_tx: self.broadcast_tx.clone(),

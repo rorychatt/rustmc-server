@@ -620,9 +620,7 @@ fn parse_registry_data_packet_full(data: &[u8]) -> io::Result<(String, Vec<serde
     Ok((registry_id, entries))
 }
 
-fn parse_registry_data_packet(
-    data: &[u8],
-) -> io::Result<(String, Vec<RegistryEntry>)> {
+fn parse_registry_data_packet(data: &[u8]) -> io::Result<(String, Vec<RegistryEntry>)> {
     let mut offset = 0;
     let registry_id = read_string_from_buf(data, &mut offset)?;
     let entry_count = read_varint_from_buf(data, &mut offset)? as usize;
@@ -1042,7 +1040,9 @@ fn validate_registry_nbt_data() {
 
             let vanilla_nbt = hex::decode(nbt_hex).unwrap();
 
-            let Some(our_entry) = our_entries.iter().find(|e| e["id"].as_str() == Some(entry_id))
+            let Some(our_entry) = our_entries
+                .iter()
+                .find(|e| e["id"].as_str() == Some(entry_id))
             else {
                 continue;
             };
@@ -1059,9 +1059,8 @@ fn validate_registry_nbt_data() {
                         }
                     }
                     Err(e) => {
-                        mismatches.push(format!(
-                            "{registry_id}/{entry_id}: NBT encoding error: {e}"
-                        ));
+                        mismatches
+                            .push(format!("{registry_id}/{entry_id}: NBT encoding error: {e}"));
                     }
                 }
             }
@@ -1124,7 +1123,7 @@ mod tests {
     fn test_parse_nbt_simple_compound() {
         let mut nbt = Vec::new();
         nbt.push(0x0A); // TAG_Compound root
-        // String field: "name" = "test"
+                        // String field: "name" = "test"
         nbt.push(0x08); // TAG_String
         nbt.extend_from_slice(&4u16.to_be_bytes()); // name len
         nbt.extend_from_slice(b"name");
@@ -1147,7 +1146,7 @@ mod tests {
     fn test_parse_nbt_nested_compound() {
         let mut nbt = Vec::new();
         nbt.push(0x0A); // root compound
-        // Nested compound: "inner" = { "msg": "hi" }
+                        // Nested compound: "inner" = { "msg": "hi" }
         nbt.push(0x0A); // TAG_Compound
         nbt.extend_from_slice(&5u16.to_be_bytes());
         nbt.extend_from_slice(b"inner");
@@ -1168,7 +1167,7 @@ mod tests {
     fn test_parse_nbt_list() {
         let mut nbt = Vec::new();
         nbt.push(0x0A); // root compound
-        // List field: "items" = [1, 2, 3]
+                        // List field: "items" = [1, 2, 3]
         nbt.push(0x09); // TAG_List
         nbt.extend_from_slice(&5u16.to_be_bytes());
         nbt.extend_from_slice(b"items");
